@@ -9,6 +9,11 @@ on:
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+    # This repo predates the permissive GITHUB_TOKEN defaults the
+    # newer repos have; without this the release create is refused
+    # with "Resource not accessible by integration".
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
