@@ -1,4 +1,4 @@
-// AKClip - Platform-specific clipboard implementations
+// Slag - Platform-specific clipboard implementations
 
 #[cfg(target_os = "macos")]
 mod macos;

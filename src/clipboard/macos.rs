@@ -32,9 +32,9 @@ fn run_external(cmd: &str, stdin: Option<&[u8]>) -> Result<String, Box<dyn Error
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Get clipboard content using pbpaste, or AKCLIP_GET_CMD env override.
+/// Get clipboard content using pbpaste, or SLAG_GET_CMD env override.
 pub fn get_clipboard_content() -> Result<String, Box<dyn Error>> {
-    if let Ok(cmd) = env::var("AKCLIP_GET_CMD") {
+    if let Ok(cmd) = env::var("SLAG_GET_CMD") {
         return run_external(&cmd, None);
     }
 
@@ -50,9 +50,9 @@ pub fn get_clipboard_content() -> Result<String, Box<dyn Error>> {
         .map_err(|e| format!("Failed to parse clipboard as UTF-8: {}", e).into())
 }
 
-/// Set clipboard content using pbcopy, or AKCLIP_SET_CMD env override.
+/// Set clipboard content using pbcopy, or SLAG_SET_CMD env override.
 pub fn set_clipboard_content(content: &str) -> Result<(), Box<dyn Error>> {
-    if let Ok(cmd) = env::var("AKCLIP_SET_CMD") {
+    if let Ok(cmd) = env::var("SLAG_SET_CMD") {
         run_external(&cmd, Some(content.as_bytes()))?;
         return Ok(());
     }
@@ -103,9 +103,9 @@ mod tests {
     #[test]
     fn test_get_clipboard_env_override_success() {
         let _g = lock_env();
-        env::set_var("AKCLIP_GET_CMD", "cat");
+        env::set_var("SLAG_GET_CMD", "cat");
         let result = get_clipboard_content();
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), "");
     }
@@ -113,9 +113,9 @@ mod tests {
     #[test]
     fn test_get_clipboard_env_override_with_data() {
         let _g = lock_env();
-        env::set_var("AKCLIP_GET_CMD", "cat");
+        env::set_var("SLAG_GET_CMD", "cat");
         let result = get_clipboard_content();
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(result.is_ok());
         let _ = result.unwrap();
     }
@@ -123,27 +123,27 @@ mod tests {
     #[test]
     fn test_get_clipboard_env_override_failure() {
         let _g = lock_env();
-        env::set_var("AKCLIP_GET_CMD", "false");
+        env::set_var("SLAG_GET_CMD", "false");
         let result = get_clipboard_content();
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(result.is_err());
     }
 
     #[test]
     fn test_set_clipboard_env_override_success() {
         let _g = lock_env();
-        env::set_var("AKCLIP_SET_CMD", "cat");
+        env::set_var("SLAG_SET_CMD", "cat");
         let result = set_clipboard_content("hello");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_set_clipboard_env_override_failure() {
         let _g = lock_env();
-        env::set_var("AKCLIP_SET_CMD", "false");
+        env::set_var("SLAG_SET_CMD", "false");
         let result = set_clipboard_content("hello");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         assert!(result.is_err());
     }
 }

@@ -12,15 +12,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "akclip"
-version = "0.1.34"
-dependencies = [
- "base64",
- "env_logger",
- "log",
-]
-
-[[package]]
 name = "anstream"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -233,6 +224,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "slag"
+version = "0.1.39"
+dependencies = [
+ "base64",
+ "env_logger",
+ "log",
 ]
 
 [[package]]

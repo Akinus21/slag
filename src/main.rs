@@ -9,10 +9,10 @@ fn read_env_var(name: &str) -> Option<String> {
 }
 
 fn print_help() {
-    println!(r#"AKClip - A lightweight cross-platform clipboard utility
+    println!(r#"Slag - A lightweight cross-platform clipboard utility
 
 Usage:
-    akclip [command [arguments...]]
+    slag [command [arguments...]]
 
 Description:
     Without arguments: Read and output clipboard contents to stdout.
@@ -20,54 +20,54 @@ Description:
 
 Examples:
     # Read clipboard contents
-    akclip
-    akclip get
+    slag
+    slag get
 
     # Write stdin to clipboard
-    echo "Hello, World!" | akclip
-    echo "Hello, World!" | akclip set
+    echo "Hello, World!" | slag
+    echo "Hello, World!" | slag set
 
     # Write command output to clipboard
-    akclip cat file.txt
-    akclip echo "Hello, World!"
+    slag cat file.txt
+    slag echo "Hello, World!"
 
     # Append to clipboard instead of overwriting — run this several times
     # in a row and each result is added after the last, separated by a
-    # newline (or AKCLIP_APPEND_SEP)
-    akclip append echo "first"
-    akclip append echo "second"
-    echo "third" | akclip append
+    # newline (or SLAG_APPEND_SEP)
+    slag append echo "first"
+    slag append echo "second"
+    echo "third" | slag append
 
     # Pipe clipboard contents
-    akclip | grep "something"
+    slag | grep "something"
 
     # Display help
-    akclip -h
-    akclip --help
+    slag -h
+    slag --help
 
 Environment Variables:
-    AKCLIP_GET_CMD     Custom command for getting clipboard content
-    AKCLIP_SET_CMD     Custom command for setting clipboard content
-    AKCLIP_APPEND_SEP  Separator inserted between appended entries (default: "\n")
+    SLAG_GET_CMD     Custom command for getting clipboard content
+    SLAG_SET_CMD     Custom command for setting clipboard content
+    SLAG_APPEND_SEP  Separator inserted between appended entries (default: "\n")
 
 Platform-Specific Details:
     macOS: Uses native pbpaste and pbcopy commands
     Linux: Supports wl-copy/wl-paste (Wayland) or xclip (X11)
     Windows: Uses PowerShell commands for clipboard operations
 
-For more information, visit: https://github.com/Akinus21/akclip
+For more information, visit: https://github.com/Akinus21/slag
 "#);
 }
 
 fn print_version() {
-    println!("akclip version {}", env!("CARGO_PKG_VERSION"));
+    println!("slag version {}", env!("CARGO_PKG_VERSION"));
 }
 
-/// Reads the clipboard (respecting AKCLIP_GET_CMD if set) and prints it to
+/// Reads the clipboard (respecting SLAG_GET_CMD if set) and prints it to
 /// stdout. Exits the process — never returns.
 fn read_clipboard_to_stdout() -> ! {
     // Check for custom get command
-    if let Some(cmd) = read_env_var("AKCLIP_GET_CMD") {
+    if let Some(cmd) = read_env_var("SLAG_GET_CMD") {
         match Command::new(&cmd).output() {
             Ok(output) => {
                 if output.status.success() {
@@ -113,15 +113,15 @@ fn set_clipboard_from_stdin() -> ! {
 
 /// Separator inserted between the existing clipboard content and newly
 /// appended content. Defaults to a newline; override with
-/// AKCLIP_APPEND_SEP (e.g. AKCLIP_APPEND_SEP=", " to build a CSV-ish line).
+/// SLAG_APPEND_SEP (e.g. SLAG_APPEND_SEP=", " to build a CSV-ish line).
 fn append_separator() -> String {
-    read_env_var("AKCLIP_APPEND_SEP").unwrap_or_else(|| "\n".to_string())
+    read_env_var("SLAG_APPEND_SEP").unwrap_or_else(|| "\n".to_string())
 }
 
 /// Appends `new_content` to whatever is currently on the clipboard (read via
-/// AKCLIP_GET_CMD / the platform tool, same as `akclip get`) and writes the
-/// combined result back (via AKCLIP_SET_CMD / the platform tool, same as
-/// `akclip set`). If the clipboard is currently empty or unreadable, this
+/// SLAG_GET_CMD / the platform tool, same as `slag get`) and writes the
+/// combined result back (via SLAG_SET_CMD / the platform tool, same as
+/// `slag set`). If the clipboard is currently empty or unreadable, this
 /// behaves like a plain set.
 fn append_to_clipboard(new_content: &str) -> Result<(), Box<dyn std::error::Error>> {
     let existing = clipboard::get_clipboard_content().unwrap_or_default();
@@ -226,27 +226,27 @@ fn main() {
                 print_version();
                 exit(0);
             }
-            // Explicit `akclip get` — same as running akclip with no
+            // Explicit `slag get` — same as running slag with no
             // arguments, but discoverable and scriptable without relying on
             // the no-args default.
             "get" if args.len() == 2 => {
                 read_clipboard_to_stdout();
             }
-            // Explicit `akclip set` — reads stdin and writes it to the
-            // clipboard, same as `... | akclip` with no arguments.
+            // Explicit `slag set` — reads stdin and writes it to the
+            // clipboard, same as `... | slag` with no arguments.
             "set" if args.len() == 2 => {
                 set_clipboard_from_stdin();
             }
-            // `akclip append` — reads stdin and appends it to whatever is
+            // `slag append` — reads stdin and appends it to whatever is
             // currently on the clipboard.
             "append" if args.len() == 2 => {
                 append_clipboard_from_stdin();
             }
-            // `akclip append <command...>` — runs the command and appends
+            // `slag append <command...>` — runs the command and appends
             // its stdout to the clipboard, so a chain of these builds up
             // the clipboard contents call by call:
-            //   akclip append echo "one"
-            //   akclip append echo "two"   # clipboard now: one\ntwo
+            //   slag append echo "one"
+            //   slag append echo "two"   # clipboard now: one\ntwo
             "append" => {
                 let command_str = args[2..].join(" ");
                 run_and_append(&command_str);
@@ -256,7 +256,7 @@ fn main() {
     }
 
     // If no arguments, read clipboard and output to stdout.
-    // Also support `... | akclip` — when stdin is piped (not a TTY), copy
+    // Also support `... | slag` — when stdin is piped (not a TTY), copy
     // whatever is on stdin into the clipboard instead of reading the clipboard.
     if args.len() < 2 {
         if !io::stdin().is_terminal() {
@@ -266,7 +266,7 @@ fn main() {
         read_clipboard_to_stdout();
     }
 
-    // Everything after "akclip" is the command to run. We join the args back
+    // Everything after "slag" is the command to run. We join the args back
     // into a single string and execute it through a shell so that pipes
     // (`|`), joins (`&&`, `||`, `;`), redirections, line-continuations (`\`),
     // globbing, and other shell metacharacters work the same way the user
@@ -274,7 +274,7 @@ fn main() {
     let command_str = args[1..].join(" ");
 
     // Check for custom set command — invoked with the joined command string.
-    if let Some(cmd) = read_env_var("AKCLIP_SET_CMD") {
+    if let Some(cmd) = read_env_var("SLAG_SET_CMD") {
         match Command::new(&cmd).arg(&command_str).output() {
             Ok(output) => {
                 if output.status.success() {
@@ -326,25 +326,35 @@ mod tests {
 
     /// Path to the compiled test binary so we can exec it and capture output.
     /// We resolve it by walking up from the test binary to `target/release/`
-    /// where the `akclip` binary lives.
+    /// where the `slag` binary lives.
     fn binary_path() -> std::path::PathBuf {
-        if let Ok(p) = std::env::var("CARGO_BIN_EXE_akclip") {
+        if let Ok(p) = std::env::var("CARGO_BIN_EXE_slag") {
             return std::path::PathBuf::from(p);
         }
         let exe = std::env::current_exe().expect("current_exe");
-        // test binary lives at <target>/release/deps/akclip-<hash>
+        // Walk up from the test binary until an ancestor contains the
+        // compiled `slag` binary. The classic layout puts the test
+        // binary at <target>/release/deps/slag-<hash>, but some cargo
+        // wrappers nest it deeper (build/<pkg>/<hash>/out/), so a fixed
+        // two-level climb is not reliable.
+        for anc in exe.ancestors() {
+            let cand = anc.join("slag");
+            if cand.is_file() {
+                return cand;
+            }
+        }
+        // Last resort: the historical deps-based guess.
         let deps = exe.parent().expect("deps parent");
-        let release = deps.parent().expect("release parent");
-        release.join("akclip")
+        deps.parent().expect("release parent").join("slag")
     }
 
-    /// Absolute path to the AKCLIP_SET_CMD shim used by the integration
+    /// Absolute path to the SLAG_SET_CMD shim used by the integration
     /// tests. The shim simply exits 0 so the set path succeeds regardless
     /// of the argument shape (joined command string or piped stdin payload).
     const SHIM_PATH: &str = "/tmp/opencode/echo-arg.sh";
 
     /// Ensure `/tmp/opencode/echo-arg.sh` exists and is executable. The shim
-    /// is invoked as AKCLIP_SET_CMD; it only needs to exit 0.
+    /// is invoked as SLAG_SET_CMD; it only needs to exit 0.
     fn ensure_shim() {
         let path = std::path::Path::new(SHIM_PATH);
         if path.exists() {
@@ -368,17 +378,17 @@ mod tests {
     #[test]
     fn test_read_env_var_some() {
         let _g = lock_env();
-        env::set_var("AKCLIP_TEST_VAR", "test_value");
-        let result = read_env_var("AKCLIP_TEST_VAR");
+        env::set_var("SLAG_TEST_VAR", "test_value");
+        let result = read_env_var("SLAG_TEST_VAR");
         assert_eq!(result, Some("test_value".to_string()));
-        env::remove_var("AKCLIP_TEST_VAR");
+        env::remove_var("SLAG_TEST_VAR");
     }
 
     #[test]
     fn test_read_env_var_none() {
         let _g = lock_env();
-        env::remove_var("AKCLIP_NONEXISTENT_VAR");
-        let result = read_env_var("AKCLIP_NONEXISTENT_VAR");
+        env::remove_var("SLAG_NONEXISTENT_VAR");
+        let result = read_env_var("SLAG_NONEXISTENT_VAR");
         assert_eq!(result, None);
     }
 
@@ -386,13 +396,13 @@ mod tests {
     fn test_print_version_includes_name() {
         let output = std::process::Command::new(binary_path())
             .arg("--version")
-            .env_remove("AKCLIP_GET_CMD")
-            .env_remove("AKCLIP_SET_CMD")
+            .env_remove("SLAG_GET_CMD")
+            .env_remove("SLAG_SET_CMD")
             .output()
-            .expect("failed to spawn akclip --version");
+            .expect("failed to spawn slag --version");
         assert!(output.status.success(), "--version did not exit 0");
         let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(stdout.contains("akclip"), "--version output missing 'akclip': {:?}", stdout);
+        assert!(stdout.contains("slag"), "--version output missing 'slag': {:?}", stdout);
         assert!(stdout.contains(env!("CARGO_PKG_VERSION")), "--version missing version: {:?}", stdout);
     }
 
@@ -400,10 +410,10 @@ mod tests {
     fn test_print_help_non_empty_output() {
         let output = std::process::Command::new(binary_path())
             .arg("--help")
-            .env_remove("AKCLIP_GET_CMD")
-            .env_remove("AKCLIP_SET_CMD")
+            .env_remove("SLAG_GET_CMD")
+            .env_remove("SLAG_SET_CMD")
             .output()
-            .expect("failed to spawn akclip --help");
+            .expect("failed to spawn slag --help");
         assert!(output.status.success(), "--help did not exit 0");
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(!stdout.is_empty(), "--help produced empty stdout");
@@ -414,10 +424,10 @@ mod tests {
     fn test_print_version_non_empty_output() {
         let output = std::process::Command::new(binary_path())
             .arg("--version")
-            .env_remove("AKCLIP_GET_CMD")
-            .env_remove("AKCLIP_SET_CMD")
+            .env_remove("SLAG_GET_CMD")
+            .env_remove("SLAG_SET_CMD")
             .output()
-            .expect("failed to spawn akclip --version");
+            .expect("failed to spawn slag --version");
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(!stdout.is_empty(), "--version produced empty stdout");
     }
@@ -425,44 +435,44 @@ mod tests {
     #[test]
     fn test_no_args_with_get_cmd_empty_output_exits_zero() {
         let _g = lock_env();
-        env::set_var("AKCLIP_GET_CMD", "true");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::set_var("SLAG_GET_CMD", "true");
+        env::remove_var("SLAG_SET_CMD");
         let mut child = std::process::Command::new(binary_path())
-            .env("AKCLIP_GET_CMD", "true")
-            .env_remove("AKCLIP_SET_CMD")
+            .env("SLAG_GET_CMD", "true")
+            .env_remove("SLAG_SET_CMD")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
-            .expect("failed to spawn akclip");
+            .expect("failed to spawn slag");
         // Drop stdin immediately so the binary sees EOF (no piped data) and
-        // falls through to the AKCLIP_GET_CMD path.
+        // falls through to the SLAG_GET_CMD path.
         drop(child.stdin.take());
         let output = child.wait_with_output().expect("failed to wait");
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(output.status.success(), "expected exit 0, got {:?}", output.status);
     }
 
     #[test]
     fn test_no_args_with_piped_stdin_failing_set_cmd_exits_nonzero() {
         let _g = lock_env();
-        env::remove_var("AKCLIP_GET_CMD");
-        env::set_var("AKCLIP_SET_CMD", "false");
+        env::remove_var("SLAG_GET_CMD");
+        env::set_var("SLAG_SET_CMD", "false");
         let mut child = std::process::Command::new(binary_path())
-            .env_remove("AKCLIP_GET_CMD")
-            .env("AKCLIP_SET_CMD", "false")
+            .env_remove("SLAG_GET_CMD")
+            .env("SLAG_SET_CMD", "false")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
-            .expect("failed to spawn akclip");
+            .expect("failed to spawn slag");
         {
             use std::io::Write;
             let stdin = child.stdin.as_mut().expect("piped stdin");
             stdin.write_all(b"some data").expect("write stdin");
         }
         let output = child.wait_with_output().expect("failed to wait");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         assert!(!output.status.success(), "expected non-zero exit, got 0");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!stderr.is_empty(), "expected error on stderr, got empty");
@@ -472,18 +482,18 @@ mod tests {
     fn test_no_args_with_get_cmd_echoes_stdout() {
         let _g = lock_env();
         let mut child = std::process::Command::new(binary_path())
-            .env("AKCLIP_GET_CMD", "whoami")
-            .env_remove("AKCLIP_SET_CMD")
+            .env("SLAG_GET_CMD", "whoami")
+            .env_remove("SLAG_SET_CMD")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
-            .expect("failed to spawn akclip");
+            .expect("failed to spawn slag");
         // Drop stdin immediately so the binary sees EOF and falls through to
-        // the AKCLIP_GET_CMD path.
+        // the SLAG_GET_CMD path.
         drop(child.stdin.take());
         let output = child.wait_with_output().expect("failed to wait");
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(output.status.success(), "expected exit 0, got {:?}", output.status);
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(!stdout.is_empty(), "expected non-empty stdout, got empty");
@@ -492,28 +502,28 @@ mod tests {
     #[test]
     fn test_no_args_with_piped_stdin_writes_to_clipboard() {
         let _g = lock_env();
-        env::remove_var("AKCLIP_GET_CMD");
-        // Use a shim that just exits 0 so the AKCLIP_SET_CMD path succeeds
+        env::remove_var("SLAG_GET_CMD");
+        // Use a shim that just exits 0 so the SLAG_SET_CMD path succeeds
         // regardless of whether the binary treats the arg as a filename or
         // text.
         ensure_shim();
         let shim = SHIM_PATH;
-        env::set_var("AKCLIP_SET_CMD", shim);
+        env::set_var("SLAG_SET_CMD", shim);
         let mut child = std::process::Command::new(binary_path())
-            .env_remove("AKCLIP_GET_CMD")
-            .env("AKCLIP_SET_CMD", shim)
+            .env_remove("SLAG_GET_CMD")
+            .env("SLAG_SET_CMD", shim)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
-            .expect("failed to spawn akclip");
+            .expect("failed to spawn slag");
         {
             use std::io::Write;
             let stdin = child.stdin.as_mut().expect("piped stdin");
             stdin.write_all(b"hello-from-pipe").expect("write stdin");
         }
         let output = child.wait_with_output().expect("failed to wait");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
             output.status.success(),
@@ -529,15 +539,15 @@ mod tests {
         let _g = lock_env();
         ensure_shim();
         let shim = SHIM_PATH;
-        env::remove_var("AKCLIP_GET_CMD");
-        env::set_var("AKCLIP_SET_CMD", shim);
+        env::remove_var("SLAG_GET_CMD");
+        env::set_var("SLAG_SET_CMD", shim);
         let output = std::process::Command::new(binary_path())
             .args(["printf", "abc", "|", "tr", "a", "x"])
-            .env_remove("AKCLIP_GET_CMD")
-            .env("AKCLIP_SET_CMD", shim)
+            .env_remove("SLAG_GET_CMD")
+            .env("SLAG_SET_CMD", shim)
             .output()
-            .expect("failed to spawn akclip");
-        env::remove_var("AKCLIP_SET_CMD");
+            .expect("failed to spawn slag");
+        env::remove_var("SLAG_SET_CMD");
         assert!(output.status.success(), "expected exit 0, got {:?}", output.status);
         let stdout = String::from_utf8_lossy(&output.stdout);
         // The shim echoes back the joined command string. The shell ran the
@@ -553,15 +563,15 @@ mod tests {
         let _g = lock_env();
         ensure_shim();
         let shim = SHIM_PATH;
-        env::remove_var("AKCLIP_GET_CMD");
-        env::set_var("AKCLIP_SET_CMD", shim);
+        env::remove_var("SLAG_GET_CMD");
+        env::set_var("SLAG_SET_CMD", shim);
         let output = std::process::Command::new(binary_path())
             .args(["echo", "first", "&&", "echo", "second"])
-            .env_remove("AKCLIP_GET_CMD")
-            .env("AKCLIP_SET_CMD", shim)
+            .env_remove("SLAG_GET_CMD")
+            .env("SLAG_SET_CMD", shim)
             .output()
-            .expect("failed to spawn akclip");
-        env::remove_var("AKCLIP_SET_CMD");
+            .expect("failed to spawn slag");
+        env::remove_var("SLAG_SET_CMD");
         assert!(output.status.success(), "expected exit 0, got {:?}", output.status);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.is_empty(), "expected empty stderr, got {:?}", stderr);
@@ -570,28 +580,28 @@ mod tests {
     #[test]
     fn test_append_separator_default() {
         let _g = lock_env();
-        env::remove_var("AKCLIP_APPEND_SEP");
+        env::remove_var("SLAG_APPEND_SEP");
         assert_eq!(append_separator(), "\n");
     }
 
     #[test]
     fn test_append_separator_custom() {
         let _g = lock_env();
-        env::set_var("AKCLIP_APPEND_SEP", ", ");
+        env::set_var("SLAG_APPEND_SEP", ", ");
         assert_eq!(append_separator(), ", ");
-        env::remove_var("AKCLIP_APPEND_SEP");
+        env::remove_var("SLAG_APPEND_SEP");
     }
 
     /// Fake get/set shims backed by a temp file, so append's read-modify-write
     /// round trip can be exercised without a real clipboard tool.
     fn fake_clip_path() -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("akclip-test-clip-{}", std::process::id()))
+        std::env::temp_dir().join(format!("slag-test-clip-{}", std::process::id()))
     }
 
     fn ensure_fake_clip_shims() -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
         let clip = fake_clip_path();
-        let get_shim = std::env::temp_dir().join("akclip-test-fake-get.sh");
-        let set_shim = std::env::temp_dir().join("akclip-test-fake-set.sh");
+        let get_shim = std::env::temp_dir().join("slag-test-fake-get.sh");
+        let set_shim = std::env::temp_dir().join("slag-test-fake-set.sh");
         let _ = std::fs::write(
             &get_shim,
             format!("#!/bin/sh\ncat {:?} 2>/dev/null\n", clip),
@@ -617,17 +627,17 @@ mod tests {
         let _g = lock_env();
         let (clip, get_shim, set_shim) = ensure_fake_clip_shims();
         let _ = std::fs::remove_file(&clip);
-        env::set_var("AKCLIP_GET_CMD", &get_shim);
-        env::set_var("AKCLIP_SET_CMD", &set_shim);
-        env::remove_var("AKCLIP_APPEND_SEP");
+        env::set_var("SLAG_GET_CMD", &get_shim);
+        env::set_var("SLAG_SET_CMD", &set_shim);
+        env::remove_var("SLAG_APPEND_SEP");
 
         let run = |arg: &str| {
             std::process::Command::new(binary_path())
                 .args(["append", "printf", arg])
-                .env("AKCLIP_GET_CMD", &get_shim)
-                .env("AKCLIP_SET_CMD", &set_shim)
+                .env("SLAG_GET_CMD", &get_shim)
+                .env("SLAG_SET_CMD", &set_shim)
                 .output()
-                .expect("failed to spawn akclip append")
+                .expect("failed to spawn slag append")
         };
 
         let first = run("one");
@@ -638,8 +648,8 @@ mod tests {
         let final_content = std::fs::read_to_string(&clip).unwrap_or_default();
         assert_eq!(final_content, "one\ntwo");
 
-        env::remove_var("AKCLIP_GET_CMD");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_GET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         let _ = std::fs::remove_file(&clip);
     }
 
@@ -649,17 +659,17 @@ mod tests {
         let _g = lock_env();
         let (clip, get_shim, set_shim) = ensure_fake_clip_shims();
         std::fs::write(&clip, "existing").expect("seed clip file");
-        env::remove_var("AKCLIP_APPEND_SEP");
+        env::remove_var("SLAG_APPEND_SEP");
 
         let mut child = std::process::Command::new(binary_path())
             .arg("append")
-            .env("AKCLIP_GET_CMD", &get_shim)
-            .env("AKCLIP_SET_CMD", &set_shim)
+            .env("SLAG_GET_CMD", &get_shim)
+            .env("SLAG_SET_CMD", &set_shim)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
-            .expect("failed to spawn akclip append (stdin)");
+            .expect("failed to spawn slag append (stdin)");
         {
             use std::io::Write;
             let stdin = child.stdin.as_mut().expect("piped stdin");
@@ -680,15 +690,15 @@ mod tests {
         let _g = lock_env();
         ensure_shim();
         let shim = SHIM_PATH;
-        env::remove_var("AKCLIP_GET_CMD");
-        env::set_var("AKCLIP_SET_CMD", shim);
+        env::remove_var("SLAG_GET_CMD");
+        env::set_var("SLAG_SET_CMD", shim);
         let output = std::process::Command::new(binary_path())
             .args(["echo", "hello", "\\", "&&", "echo", "world"])
-            .env_remove("AKCLIP_GET_CMD")
-            .env("AKCLIP_SET_CMD", shim)
+            .env_remove("SLAG_GET_CMD")
+            .env("SLAG_SET_CMD", shim)
             .output()
-            .expect("failed to spawn akclip");
-        env::remove_var("AKCLIP_SET_CMD");
+            .expect("failed to spawn slag");
+        env::remove_var("SLAG_SET_CMD");
         assert!(output.status.success(), "expected exit 0, got {:?}", output.status);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.is_empty(), "expected empty stderr, got {:?}", stderr);

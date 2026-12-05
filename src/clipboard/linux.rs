@@ -3,7 +3,7 @@
 // Key fix vs. the original: the clipboard tool forks a background daemon that
 // inherits our stdout/stderr. If we leave those as pipes, Command::output()/
 // wait() block forever waiting for EOF that the daemon will never send.
-// Redirecting the child's stdout/stderr to /dev/null lets akclip exit
+// Redirecting the child's stdout/stderr to /dev/null lets slag exit
 // immediately while the daemon survives, orphaned and reparented to init,
 // holding the clipboard. This is the "set and exit, clipboard persists"
 // behavior you want on a local GUI session.
@@ -33,6 +33,12 @@ fn run_external(cmd: &str, stdin: Option<&[u8]>) -> Result<String, Box<dyn Error
     let mut command = Command::new(cmd);
     if stdin.is_some() {
         command.stdin(Stdio::piped());
+    } else {
+        // Never let the child inherit our stdin: a get-command like
+        // `cat` would otherwise read the caller's terminal/pipe until
+        // EOF and block forever (this hung the test suite wherever
+        // stdin wasn't /dev/null).
+        command.stdin(Stdio::null());
     }
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
 
@@ -72,10 +78,29 @@ fn set_clipboard_via_osc52(content: &str) -> Result<(), Box<dyn Error>> {
 /// Note: This requires the terminal to send the clipboard via OSC 52,
 /// which most terminals do when the user invokes "paste" or similar.
 fn get_clipboard_via_osc52() -> Result<String, Box<dyn Error>> {
-    // Read from stdin until we get the OSC 52 response or EOF
-    use std::io::Read;
-    let mut buffer = String::new();
-    io::stdin().read_to_string(&mut buffer)?;
+    use std::io::{IsTerminal, Read};
+    // Only a terminal can answer an OSC 52 query. When stdin is a pipe,
+    // a file, or a test harness, nothing will ever respond — and the
+    // pre-rename implementation blocked on read_to_string forever in
+    // exactly those environments (it hung the test suite and any
+    // scripted `slag` read). Fail fast instead.
+    if !io::stdin().is_terminal() {
+        return Err("OSC 52 clipboard read requires a terminal on stdin".into());
+    }
+    // Ask the terminal for the clipboard: ESC ] 52 ; c ; ? BEL
+    io::stdout().write_all(b"\x1b]52;c;?\x07")?;
+    io::stdout().flush()?;
+    // Read the response on a thread so the wait stays bounded even
+    // when the terminal ignores OSC 52 queries entirely.
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut buf = String::new();
+        let _ = io::stdin().read_to_string(&mut buf);
+        let _ = tx.send(buf);
+    });
+    let buffer = rx
+        .recv_timeout(std::time::Duration::from_millis(1000))
+        .map_err(|_| "Timed out waiting for OSC 52 clipboard response")?;
     // Parse OSC 52 response: ESC ] 52 ; c ; <base64> BEL or ESC \
     if let Some(start) = buffer.find("\x1b]52;c;") {
         if let Some(end_bel) = buffer[start..].find('\x07') {
@@ -95,7 +120,7 @@ fn get_clipboard_via_osc52() -> Result<String, Box<dyn Error>> {
 
 /// Get clipboard content: env override, wl-paste (Wayland), xclip (X11), then OSC 52.
 pub fn get_clipboard_content() -> Result<String, Box<dyn Error>> {
-    if let Ok(cmd) = env::var("AKCLIP_GET_CMD") {
+    if let Ok(cmd) = env::var("SLAG_GET_CMD") {
         return run_external(&cmd, None);
     }
 
@@ -139,10 +164,10 @@ pub fn get_clipboard_content() -> Result<String, Box<dyn Error>> {
 ///
 /// Both wl-copy and xclip tools fork a background daemon to own the clipboard.
 /// We redirect their stdout/stderr to /dev/null so the daemon doesn't hold
-/// our pipes open — letting akclip exit immediately while the daemon keeps
+/// our pipes open — letting slag exit immediately while the daemon keeps
 /// the clipboard alive.
 pub fn set_clipboard_content(content: &str) -> Result<(), Box<dyn Error>> {
-    if let Ok(cmd) = env::var("AKCLIP_SET_CMD") {
+    if let Ok(cmd) = env::var("SLAG_SET_CMD") {
         run_external(&cmd, Some(content.as_bytes()))?;
         return Ok(());
     }
@@ -156,7 +181,7 @@ pub fn set_clipboard_content(content: &str) -> Result<(), Box<dyn Error>> {
         .output()               // returns as soon as the wl-copy PARENT exits
     {
         if output.status.success() {
-            return Ok(());      // daemon is now running detached; akclip can exit
+            return Ok(());      // daemon is now running detached; slag can exit
         }
     }
 
@@ -233,9 +258,9 @@ mod tests {
     #[test]
     fn test_get_clipboard_env_override_success() {
         let _g = lock_env();
-        env::set_var("AKCLIP_GET_CMD", "cat");
+        env::set_var("SLAG_GET_CMD", "cat");
         let result = get_clipboard_content();
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), "");
     }
@@ -243,9 +268,9 @@ mod tests {
     #[test]
     fn test_get_clipboard_env_override_with_data() {
         let _g = lock_env();
-        env::set_var("AKCLIP_GET_CMD", "cat");
+        env::set_var("SLAG_GET_CMD", "cat");
         let result = get_clipboard_content();
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(result.is_ok());
         // cat with no stdin yields empty string but exits 0; the env-var path
         // is exercised regardless of the output content.
@@ -255,59 +280,59 @@ mod tests {
     #[test]
     fn test_get_clipboard_env_override_failure() {
         let _g = lock_env();
-        env::set_var("AKCLIP_GET_CMD", "false");
+        env::set_var("SLAG_GET_CMD", "false");
         let result = get_clipboard_content();
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(result.is_err());
     }
 
     #[test]
     fn test_get_clipboard_env_override_missing_binary() {
         let _g = lock_env();
-        env::set_var("AKCLIP_GET_CMD", "/nonexistent/akclip-test-binary-xyz");
+        env::set_var("SLAG_GET_CMD", "/nonexistent/slag-test-binary-xyz");
         let result = get_clipboard_content();
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         assert!(result.is_err());
     }
 
     #[test]
     fn test_set_clipboard_env_override_success() {
         let _g = lock_env();
-        env::set_var("AKCLIP_SET_CMD", "cat");
+        env::set_var("SLAG_SET_CMD", "cat");
         let result = set_clipboard_content("hello");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_set_clipboard_env_override_failure() {
         let _g = lock_env();
-        env::set_var("AKCLIP_SET_CMD", "false");
+        env::set_var("SLAG_SET_CMD", "false");
         let result = set_clipboard_content("hello");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         assert!(result.is_err());
     }
 
     #[test]
     fn test_set_clipboard_env_override_missing_binary() {
         let _g = lock_env();
-        env::set_var("AKCLIP_SET_CMD", "/nonexistent/akclip-test-binary-xyz");
+        env::set_var("SLAG_SET_CMD", "/nonexistent/slag-test-binary-xyz");
         let result = set_clipboard_content("hello");
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         assert!(result.is_err());
     }
 
     #[test]
     fn test_get_clipboard_default_path_no_panic() {
         let _g = lock_env();
-        env::remove_var("AKCLIP_GET_CMD");
+        env::remove_var("SLAG_GET_CMD");
         let _ = get_clipboard_content();
     }
 
     #[test]
     fn test_set_clipboard_default_path_no_panic() {
         let _g = lock_env();
-        env::remove_var("AKCLIP_SET_CMD");
+        env::remove_var("SLAG_SET_CMD");
         let _ = set_clipboard_content("hello");
     }
 }
